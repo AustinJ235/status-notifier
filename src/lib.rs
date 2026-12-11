@@ -1210,7 +1210,7 @@ impl Host {
                         },
                     );
 
-                    match self.channel.send(msg_item_get_all(&item_name)) {
+                    match self.channel.send(msg_item_get_all(sender, &item_name)) {
                         Ok(serial) => {
                             self.pending_replies.insert(
                                 serial,
@@ -1810,7 +1810,7 @@ impl Host {
                                     },
                                 );
 
-                                match self.channel.send(msg_item_get_all(&item_name)) {
+                                match self.channel.send(msg_item_get_all(sender, &item_name)) {
                                     Ok(serial) => {
                                         self.pending_replies.insert(
                                             serial,
@@ -2321,12 +2321,28 @@ fn reply_error(message: &Message, error: &str) -> Message {
     message.error(&dbus::strings::ErrorName::new(error).unwrap(), c"")
 }
 
-fn msg_item_get_all<I>(item_name: &I) -> Message
+/// Find the sender's bus-name if their request is malformed.
+///
+/// Applications sometimes pass an object path, such as `/StatusNotifierItem`,
+/// instead of a bus name in their D-Bus messages. This method will correct
+/// that if the first argument of the message starts with a `/`, taking the
+/// provided `sender` and using that instead.
+fn pick_busname<'a>(sender: &'a str, item_name: &'a str) -> &'a str {
+    if item_name.starts_with('/') {
+        //return item_name.strip_prefix('/').unwrap();
+        return sender;
+    } else {
+        return item_name;
+    }
+}
+
+fn msg_item_get_all<I>(sender: &str, item_name: &I) -> Message
 where
     I: AsRef<str>,
 {
+    let bus_name = pick_busname(sender, item_name.as_ref());
     Message::call_with_args(
-        item_name.as_ref(),
+        bus_name,
         "/StatusNotifierItem",
         "org.freedesktop.DBus.Properties",
         "GetAll",
