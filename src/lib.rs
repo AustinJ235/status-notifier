@@ -1016,7 +1016,8 @@ impl Host {
                         continue;
                     };
 
-                    let is_item_new = watcher.items.insert(item_name.clone());
+                    let item_bus_name = pick_busname(sender, &item_name).to_owned();
+                    let is_item_new = watcher.items.insert(item_bus_name.clone());
 
                     if self.channel.send(message.method_return()).is_err() {
                         error_fn(Error::with_peer(
@@ -1035,7 +1036,7 @@ impl Host {
                                 "StatusNotifierItemRegistered",
                             )
                             .unwrap()
-                            .append1(item_name),
+                            .append1(item_bus_name),
                             &mut error_fn,
                             Error::new(Operation::WatcherSignal, ErrorKind::SendFailed),
                         );
@@ -1192,7 +1193,8 @@ impl Host {
                         continue;
                     };
 
-                    if self.items.contains_key(&item_name) {
+                    let item_bus_name = pick_busname(sender, &item_name).to_owned();
+                    if self.items.contains_key(&item_bus_name) {
                         error_fn(Error::with_peer(
                             Operation::WatcherSignal,
                             ErrorKind::InvalidData,
@@ -1202,7 +1204,7 @@ impl Host {
                     }
 
                     self.items.insert(
-                        item_name.clone(),
+                        item_bus_name.clone(),
                         IntlItem {
                             menu_path: String::new(),
                             menu_revision: 0,
@@ -1210,14 +1212,14 @@ impl Host {
                         },
                     );
 
-                    match self.channel.send(msg_item_get_all(&item_name)) {
+                    match self.channel.send(msg_item_get_all(&item_bus_name)) {
                         Ok(serial) => {
                             self.pending_replies.insert(
                                 serial,
                                 (
                                     Instant::now(),
                                     ReplyTo::ItemGetAll {
-                                        item_name: item_name.clone(),
+                                        item_name: item_bus_name.clone(),
                                     },
                                 ),
                             );
@@ -1226,7 +1228,7 @@ impl Host {
                             error_fn(Error::with_peer(
                                 Operation::ItemGet,
                                 ErrorKind::SendFailed,
-                                item_name.clone(),
+                                item_bus_name.clone(),
                             ));
                         },
                     }
@@ -2321,12 +2323,25 @@ fn reply_error(message: &Message, error: &str) -> Message {
     message.error(&dbus::strings::ErrorName::new(error).unwrap(), c"")
 }
 
-fn msg_item_get_all<I>(item_name: &I) -> Message
-where
-    I: AsRef<str>,
+/// Find the sender's bus-name if their request is malformed.
+///
+/// Applications sometimes pass an object path, such as `/StatusNotifierItem`,
+/// instead of a bus name in their D-Bus messages. This method will correct
+/// that if the first argument of the message starts with a `/`, taking the
+/// provided `sender` and using that instead.
+fn pick_busname<'a>(sender: &'a str, item_name: &'a str) -> &'a str {
+    if item_name.starts_with('/') {
+        //return item_name.strip_prefix('/').unwrap();
+        return sender;
+    } else {
+        return item_name;
+    }
+}
+
+fn msg_item_get_all(bus_name: &str) -> Message
 {
     Message::call_with_args(
-        item_name.as_ref(),
+        bus_name,
         "/StatusNotifierItem",
         "org.freedesktop.DBus.Properties",
         "GetAll",
@@ -2334,9 +2349,9 @@ where
     )
 }
 
-fn msg_item_get_prop(item_name: &str, property: &'static str) -> Message {
+fn msg_item_get_prop(bus_name: &str, property: &'static str) -> Message {
     Message::call_with_args(
-        item_name,
+        bus_name,
         "/StatusNotifierItem",
         "org.freedesktop.DBus.Properties",
         "Get",
