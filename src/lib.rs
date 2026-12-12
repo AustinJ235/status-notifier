@@ -1016,7 +1016,8 @@ impl Host {
                         continue;
                     };
 
-                    let is_item_new = watcher.items.insert(item_name.clone());
+                    let item_bus_name = pick_busname(sender, &item_name).to_owned();
+                    let is_item_new = watcher.items.insert(item_bus_name.clone());
 
                     if self.channel.send(message.method_return()).is_err() {
                         error_fn(Error::with_peer(
@@ -1035,7 +1036,7 @@ impl Host {
                                 "StatusNotifierItemRegistered",
                             )
                             .unwrap()
-                            .append1(item_name),
+                            .append1(item_bus_name),
                             &mut error_fn,
                             Error::new(Operation::WatcherSignal, ErrorKind::SendFailed),
                         );
@@ -1192,7 +1193,8 @@ impl Host {
                         continue;
                     };
 
-                    if self.items.contains_key(&item_name) {
+                    let item_bus_name = pick_busname(sender, &item_name).to_owned();
+                    if self.items.contains_key(&item_bus_name) {
                         error_fn(Error::with_peer(
                             Operation::WatcherSignal,
                             ErrorKind::InvalidData,
@@ -1202,7 +1204,7 @@ impl Host {
                     }
 
                     self.items.insert(
-                        item_name.clone(),
+                        item_bus_name.clone(),
                         IntlItem {
                             menu_path: String::new(),
                             menu_revision: 0,
@@ -1210,14 +1212,14 @@ impl Host {
                         },
                     );
 
-                    match self.channel.send(msg_item_get_all(sender, &item_name)) {
+                    match self.channel.send(msg_item_get_all(&item_bus_name)) {
                         Ok(serial) => {
                             self.pending_replies.insert(
                                 serial,
                                 (
                                     Instant::now(),
                                     ReplyTo::ItemGetAll {
-                                        item_name: item_name.clone(),
+                                        item_name: item_bus_name.clone(),
                                     },
                                 ),
                             );
@@ -1226,7 +1228,7 @@ impl Host {
                             error_fn(Error::with_peer(
                                 Operation::ItemGet,
                                 ErrorKind::SendFailed,
-                                item_name.clone(),
+                                item_bus_name.clone(),
                             ));
                         },
                     }
@@ -1810,7 +1812,7 @@ impl Host {
                                     },
                                 );
 
-                                match self.channel.send(msg_item_get_all(sender, &item_name)) {
+                                match self.channel.send(msg_item_get_all(&item_name)) {
                                     Ok(serial) => {
                                         self.pending_replies.insert(
                                             serial,
@@ -2336,11 +2338,8 @@ fn pick_busname<'a>(sender: &'a str, item_name: &'a str) -> &'a str {
     }
 }
 
-fn msg_item_get_all<I>(sender: &str, item_name: &I) -> Message
-where
-    I: AsRef<str>,
+fn msg_item_get_all(bus_name: &str) -> Message
 {
-    let bus_name = pick_busname(sender, item_name.as_ref());
     Message::call_with_args(
         bus_name,
         "/StatusNotifierItem",
@@ -2350,9 +2349,9 @@ where
     )
 }
 
-fn msg_item_get_prop(item_name: &str, property: &'static str) -> Message {
+fn msg_item_get_prop(bus_name: &str, property: &'static str) -> Message {
     Message::call_with_args(
-        item_name,
+        bus_name,
         "/StatusNotifierItem",
         "org.freedesktop.DBus.Properties",
         "Get",
