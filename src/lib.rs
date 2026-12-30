@@ -917,7 +917,7 @@ impl Host {
         timeout: Option<Duration>,
     ) -> Result<bool, Error>
     where
-        EventFn: FnMut(&str, &Item, Event),
+        EventFn: FnMut(&String, &Item, Event),
         ErrorFn: FnMut(Error),
     {
         if self.channel.read_write(timeout).is_err() {
@@ -1326,7 +1326,7 @@ impl Host {
                     let item = self.items.remove(item_bn).expect("unreachable");
 
                     if let Some(item) = item.item_op {
-                        event_fn(item_bn, &item, Event::Removed);
+                        event_fn(&item_bn.to_string(), &item, Event::Removed);
                     }
                 },
                 MsgMatch {
@@ -1369,7 +1369,7 @@ impl Host {
                             };
 
                             item.status = status;
-                            event_fn(item_bn, item, Event::UpdatedStatus);
+                            event_fn(&item_bn.to_string(), item, Event::UpdatedStatus);
                             continue;
                         },
                         "NewIconThemePath" => vec!["IconThemePath"],
@@ -1673,7 +1673,7 @@ impl Host {
                     }
 
                     if menu_updated {
-                        event_fn(item_bn, item, Event::UpdatedMenu);
+                        event_fn(&item_bn.to_string(), item, Event::UpdatedMenu);
                     }
                 },
                 MsgMatch {
