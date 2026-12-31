@@ -1803,9 +1803,9 @@ impl Host {
 
                     let Some(watcher) = self.intl_watcher_op.as_mut() else {
                         if name == "org.kde.StatusNotifierWatcher" {
-                            for (item_name, intl_item) in self.items.drain() {
+                            for (item_key, intl_item) in self.items.drain() {
                                 if let Some(item) = intl_item.item_op {
-                                    event_fn(item_name, &item, Event::Removed);
+                                    event_fn(&item_key, &item, Event::Removed);
                                 }
                             }
 
