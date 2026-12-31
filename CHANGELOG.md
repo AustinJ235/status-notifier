@@ -1,4 +1,4 @@
-# Version 0.2.0 (unreleased)
+# Version 0.2.0 (12-31-26)
 
 - **Breaking**: Items are now identified by an `ItemKey` (bus name and object path) instead of a
   bus name.
