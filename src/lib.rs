@@ -237,6 +237,7 @@ struct IntlItem {
     menu_path: String,
     menu_revision: u32,
     item_op: Option<Item>,
+    unique_bn_op: Option<String>,
 }
 
 /// A change of an [`Item`], delivered through the `event_fn` of [`Host::process_events`].
@@ -602,7 +603,7 @@ impl Host {
         Ok(host)
     }
 
-    /// Get an [`Item`] from an ['ItemKey'].
+    /// Get an [`Item`] from an [`ItemKey`].
     ///
     /// Returns `None` if the item doesn't exist or its properties haven't been retrieved yet.
     pub fn get_item(&self, item_key: &ItemKey) -> Option<&Item> {
@@ -1296,6 +1297,7 @@ impl Host {
                             menu_path: String::new(),
                             menu_revision: 0,
                             item_op: None,
+                            unique_bn_op: None,
                         },
                     );
 
@@ -1368,12 +1370,27 @@ impl Host {
                     path: Some(obj_path),
                     ..
                 } => {
-                    let item_key = ItemKey {
+                    let sender_key = ItemKey {
                         bus_name: item_bn.to_string(),
                         obj_path: obj_path.to_string(),
                     };
 
-                    let Some(intl_item) = self.items.get_mut(&item_key) else {
+                    let Some((item_key, intl_item)) = ('find_item: {
+                        if let Some(intl_item) = self.items.get_mut(&sender_key) {
+                            break 'find_item Some((&sender_key, intl_item));
+                        }
+
+                        self.items.iter_mut().find_map(|(item_key, intl_item)| {
+                            if let Some(alias_bn) = intl_item.unique_bn_op.as_ref()
+                                && alias_bn.as_str() == item_bn
+                                && item_key.obj_path.as_str() == obj_path
+                            {
+                                Some((item_key, intl_item))
+                            } else {
+                                None
+                            }
+                        })
+                    }) else {
                         continue;
                     };
 
@@ -1403,7 +1420,7 @@ impl Host {
                             };
 
                             item.status = status;
-                            event_fn(&item_key, item, Event::UpdatedStatus);
+                            event_fn(item_key, item, Event::UpdatedStatus);
                             continue;
                         },
                         "NewIconThemePath" => vec!["IconThemePath"],
@@ -1418,7 +1435,7 @@ impl Host {
                     };
 
                     for property in get_properties {
-                        match self.channel.send(msg_item_get_prop(&item_key, property)) {
+                        match self.channel.send(msg_item_get_prop(item_key, property)) {
                             Ok(serial) => {
                                 self.pending_replies.insert(
                                     serial,
@@ -1464,7 +1481,8 @@ impl Host {
                     };
 
                     for (item_key, intl_item) in self.items.iter_mut() {
-                        if item_key.bus_name.as_str() != item_bn
+                        if (item_key.bus_name.as_str() != item_bn
+                            && intl_item.unique_bn_op.as_deref() != Some(item_bn))
                             || intl_item.menu_path.as_str() != obj_path
                         {
                             continue;
@@ -1726,7 +1744,8 @@ impl Host {
                     };
 
                     for (item_key, intl_item) in self.items.iter_mut() {
-                        if item_key.bus_name.as_str() != item_bn
+                        if (item_key.bus_name.as_str() != item_bn
+                            && intl_item.unique_bn_op.as_deref() != Some(item_bn))
                             || intl_item.menu_path.as_str() != obj_path
                         {
                             continue;
@@ -1757,7 +1776,7 @@ impl Host {
                                 error_fn(Error::with_peer(
                                     Operation::MenuGetLayout,
                                     ErrorKind::SendFailed,
-                                    item_bn,
+                                    item_key.as_service(),
                                 ))
                             },
                         }
@@ -1927,6 +1946,7 @@ impl Host {
                                         menu_path: String::new(),
                                         menu_revision: 0,
                                         item_op: None,
+                                        unique_bn_op: None,
                                     },
                                 );
 
@@ -1963,6 +1983,13 @@ impl Host {
                                 ));
                                 continue;
                             };
+
+                            if intl_item.unique_bn_op.is_none()
+                                && !item_key.bus_name.starts_with(':')
+                                && item_key.bus_name.as_str() != sender
+                            {
+                                intl_item.unique_bn_op = Some(sender.to_string());
+                            }
 
                             let Ok(mut fields) =
                                 message.read1::<HashMap<String, Variant<Box<dyn RefArg>>>>()
