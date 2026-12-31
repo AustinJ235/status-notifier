@@ -580,7 +580,7 @@ impl Host {
     /// - [`ErrorKind::Disconnected`] if the message couldn't be sent
     ///
     /// **Note**: An error reply from the item itself is delivered later through the `error_fn`
-    // of [`Host::process_events`].
+    /// of [`Host::process_events`].
     pub fn item_activate<I>(&mut self, item_bn: I, x: i32, y: i32) -> Result<(), Error>
     where
         I: AsRef<str>,
@@ -599,7 +599,7 @@ impl Host {
     /// - [`ErrorKind::Disconnected`] if the message couldn't be sent
     ///
     /// **Note**: An error reply from the item itself is delivered later through the `error_fn`
-    // of [`Host::process_events`].
+    /// of [`Host::process_events`].
     pub fn item_context_menu<I>(&mut self, item_bn: I, x: i32, y: i32) -> Result<(), Error>
     where
         I: AsRef<str>,
@@ -618,7 +618,7 @@ impl Host {
     /// - [`ErrorKind::Disconnected`] if the message couldn't be sent
     ///
     /// **Note**: An error reply from the item itself is delivered later through the `error_fn`
-    // of [`Host::process_events`].
+    /// of [`Host::process_events`].
     pub fn item_secondary_activate<I>(&mut self, item_bn: I, x: i32, y: i32) -> Result<(), Error>
     where
         I: AsRef<str>,
@@ -637,7 +637,7 @@ impl Host {
     /// - [`ErrorKind::Disconnected`] if the message couldn't be sent
     ///
     /// **Note**: An error reply from the item itself is delivered later through the `error_fn`
-    // of [`Host::process_events`].
+    /// of [`Host::process_events`].
     pub fn item_scroll<I>(
         &mut self,
         item_bn: I,
@@ -917,7 +917,7 @@ impl Host {
         timeout: Option<Duration>,
     ) -> Result<bool, Error>
     where
-        EventFn: FnMut(&String, &Item, Event),
+        EventFn: FnMut(String, &Item, Event),
         ErrorFn: FnMut(Error),
     {
         if self.channel.read_write(timeout).is_err() {
@@ -1326,7 +1326,7 @@ impl Host {
                     let item = self.items.remove(item_bn).expect("unreachable");
 
                     if let Some(item) = item.item_op {
-                        event_fn(&item_bn.to_string(), &item, Event::Removed);
+                        event_fn(item_bn.to_string(), &item, Event::Removed);
                     }
                 },
                 MsgMatch {
@@ -1369,7 +1369,7 @@ impl Host {
                             };
 
                             item.status = status;
-                            event_fn(&item_bn.to_string(), item, Event::UpdatedStatus);
+                            event_fn(item_bn.to_string(), item, Event::UpdatedStatus);
                             continue;
                         },
                         "NewIconThemePath" => vec!["IconThemePath"],
@@ -1673,7 +1673,7 @@ impl Host {
                     }
 
                     if menu_updated {
-                        event_fn(&item_bn.to_string(), item, Event::UpdatedMenu);
+                        event_fn(item_bn.to_string(), item, Event::UpdatedMenu);
                     }
                 },
                 MsgMatch {
@@ -1772,7 +1772,7 @@ impl Host {
                         if name == "org.kde.StatusNotifierWatcher" {
                             for (item_name, intl_item) in self.items.drain() {
                                 if let Some(item) = intl_item.item_op {
-                                    event_fn(&item_name, &item, Event::Removed);
+                                    event_fn(item_name, &item, Event::Removed);
                                 }
                             }
 
@@ -2061,7 +2061,7 @@ impl Host {
 
                             if intl_item.item_op.replace(item).is_none() {
                                 event_fn(
-                                    &item_bn,
+                                    item_bn,
                                     intl_item.item_op.as_ref().expect("unreachable"),
                                     Event::Added,
                                 );
@@ -2095,7 +2095,7 @@ impl Host {
                                         && title.0 != item.title
                                     {
                                         item.title = title.0;
-                                        event_fn(&item_bn, item, Event::UpdatedTitle);
+                                        event_fn(item_bn, item, Event::UpdatedTitle);
                                     }
                                 },
                                 "IconThemePath" => {
@@ -2103,7 +2103,7 @@ impl Host {
                                         && path.0 != item.icon_theme_path
                                     {
                                         item.icon_theme_path = path.0;
-                                        event_fn(&item_bn, item, Event::UpdatedIconThemePath);
+                                        event_fn(item_bn, item, Event::UpdatedIconThemePath);
                                     }
                                 },
                                 "IconName" => {
@@ -2111,7 +2111,7 @@ impl Host {
                                         && name.0 != item.icon_name
                                     {
                                         item.icon_name = name.0;
-                                        event_fn(&item_bn, item, Event::UpdatedIconName);
+                                        event_fn(item_bn, item, Event::UpdatedIconName);
                                     }
                                 },
                                 "IconPixmap" => {
@@ -2122,7 +2122,7 @@ impl Host {
                                         && pixmap != item.icon_pixmap
                                     {
                                         item.icon_pixmap = pixmap;
-                                        event_fn(&item_bn, item, Event::UpdatedIconPixmap);
+                                        event_fn(item_bn, item, Event::UpdatedIconPixmap);
                                     }
                                 },
                                 "AttentionIconName" => {
@@ -2130,7 +2130,7 @@ impl Host {
                                         && name.0 != item.attention_icon_name
                                     {
                                         item.attention_icon_name = name.0;
-                                        event_fn(&item_bn, item, Event::UpdatedAttentionIconName);
+                                        event_fn(item_bn, item, Event::UpdatedAttentionIconName);
                                     }
                                 },
                                 "AttentionIconPixmap" => {
@@ -2141,7 +2141,7 @@ impl Host {
                                         && pixmap != item.attention_icon_pixmap
                                     {
                                         item.attention_icon_pixmap = pixmap;
-                                        event_fn(&item_bn, item, Event::UpdatedAttentionIconPixmap);
+                                        event_fn(item_bn, item, Event::UpdatedAttentionIconPixmap);
                                     }
                                 },
                                 "OverlayIconName" => {
@@ -2149,7 +2149,7 @@ impl Host {
                                         && name.0 != item.overlay_icon_name
                                     {
                                         item.overlay_icon_name = name.0;
-                                        event_fn(&item_bn, item, Event::UpdatedOverlayIconName);
+                                        event_fn(item_bn, item, Event::UpdatedOverlayIconName);
                                     }
                                 },
                                 "OverlayIconPixmap" => {
@@ -2160,7 +2160,7 @@ impl Host {
                                         && pixmap != item.overlay_icon_pixmap
                                     {
                                         item.overlay_icon_pixmap = pixmap;
-                                        event_fn(&item_bn, item, Event::UpdatedOverlayIconPixmap);
+                                        event_fn(item_bn, item, Event::UpdatedOverlayIconPixmap);
                                     }
                                 },
                                 "ToolTip" => {
@@ -2171,7 +2171,7 @@ impl Host {
                                         && tool_tip != item.tool_tip
                                     {
                                         item.tool_tip = tool_tip;
-                                        event_fn(&item_bn, item, Event::UpdatedToolTip);
+                                        event_fn(item_bn, item, Event::UpdatedToolTip);
                                     }
                                 },
                                 _ => (),
@@ -2238,7 +2238,7 @@ impl Host {
 
                             *node = new_node;
                             intl_item.menu_revision = revision;
-                            event_fn(&item_bn, item, Event::UpdatedMenu);
+                            event_fn(item_bn, item, Event::UpdatedMenu);
                         },
                         ReplyTo::ItemMethod {
                             ..
