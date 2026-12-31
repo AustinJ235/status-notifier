@@ -1805,7 +1805,7 @@ impl Host {
                         if name == "org.kde.StatusNotifierWatcher" {
                             for (item_name, intl_item) in self.items.drain() {
                                 if let Some(item) = intl_item.item_op {
-                                    event_fn(&item_name, &item, Event::Removed);
+                                    event_fn(item_name, &item, Event::Removed);
                                 }
                             }
 
